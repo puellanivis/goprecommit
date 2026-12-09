@@ -20,21 +20,24 @@ var (
 
 // Flags are the flags available in this command.
 var Flags = struct {
-	Cache bool `desc:"use cached test results"`
-	Lint  bool `desc:"use golint"`
-	Color bool `desc:"use color"`
+	Cache   bool `desc:"use cached test results"`
+	Lint    bool `desc:"use golint"`
+	Imports bool `desc:"use goimport"`
+	Color   bool `desc:"use color"`
 
 	NoGodoc bool `desc:"don't show godoc issues"`
 }{
-	Cache: true,
-	Lint:  true,
-	Color: true,
+	Cache:   true,
+	Lint:    true,
+	Imports: true,
+	Color:   true,
 }
 
 func init() {
 	flag.Struct("", &Flags)
 	flag.BoolFunc("nocache", "do not use cached test results", func() { Flags.Cache = false })
 	flag.BoolFunc("nolint", "do not use golint", func() { Flags.Lint = false })
+	flag.BoolFunc("noimports", "do not use goimport", func() { Flags.Imports = false })
 	flag.BoolFunc("nocolor", "do not use color", func() { Flags.Color = false })
 }
 
@@ -199,14 +202,16 @@ func precommitCheckModule(ctx context.Context, goMod string) bool {
 			issues++
 		}
 
-		goimports := goimportsCmd.List(ctx, goFiles)
-		for _, file := range goimports {
-			if inGofmt[file] {
-				continue
-			}
+		if Flags.Imports {
+			goimports := goimportsCmd.List(ctx, goFiles)
+			for _, file := range goimports {
+				if inGofmt[file] {
+					continue
+				}
 
-			Error("goimports", file)
-			issues++
+				Error("goimports", file)
+				issues++
+			}
 		}
 	}
 
@@ -409,6 +414,16 @@ func main() {
 		blockCommit = true
 	}
 
+	hasAnySuffix := func(s string, suffixes ...string) bool {
+		for _, suffix := range suffixes {
+			if strings.HasSuffix(s, suffix) {
+				return true
+			}
+		}
+
+		return false
+	}
+
 	for _, file := range files {
 		select {
 		case <-ctx.Done():
@@ -416,7 +431,7 @@ func main() {
 		default:
 		}
 
-		if strings.HasSuffix(file, ".jar") {
+		if hasAnySuffix(file, ".jar", ".json", ".bin") {
 			continue
 		}
 
