@@ -198,6 +198,13 @@ func (g *GoBin) ModTidy(ctx context.Context) bool {
 	prefix := "go mod " + howtoTidy
 
 	output, ok := g.CombinedOutput(ctx, "mod", howtoTidy)
+
+	// A failed tidy must not be shadowed, or the failure looks like a pass.
+	report := Hide
+	if !ok {
+		report = Warning
+	}
+
 	for _, line := range strings.Split(output, "\n") {
 		line = strings.TrimPrefix(line, "go: ")
 
@@ -205,7 +212,7 @@ func (g *GoBin) ModTidy(ctx context.Context) bool {
 			continue
 		}
 
-		Hide(prefix, line)
+		report(prefix, line)
 	}
 
 	return ok

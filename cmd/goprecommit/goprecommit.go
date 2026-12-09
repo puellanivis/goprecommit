@@ -149,6 +149,7 @@ func precommitCheckModule(ctx context.Context, goMod string) bool {
 		Verbose("go mod tidy…")
 
 		if !goCmd.ModTidy(ctx) {
+			Error("go mod tidy", "failed")
 			return false
 		}
 	}
@@ -243,6 +244,9 @@ func precommitCheckModule(ctx context.Context, goMod string) bool {
 
 		for line := range goCmd.Test(ctx, testPkgs, WithCache(Flags.Cache)) {
 			switch {
+			case strings.TrimSpace(line) == "":
+				// blank lines carry no information.
+
 			case strings.HasPrefix(line, "go: "):
 				// go messages should be shadowed.
 				Hide("go test", line)
