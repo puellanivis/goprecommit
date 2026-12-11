@@ -242,6 +242,8 @@ func precommitCheckModule(ctx context.Context, goMod string) bool {
 			modPath = modBase
 		}
 
+		var testIssues int
+
 		for line := range goCmd.Test(ctx, testPkgs, WithCache(Flags.Cache)) {
 			switch {
 			case strings.TrimSpace(line) == "":
@@ -251,7 +253,7 @@ func precommitCheckModule(ctx context.Context, goMod string) bool {
 				// go messages should be shadowed.
 				Hide("go test", line)
 
-			case strings.HasPrefix(line, "ok") && strings.Contains(line, "(cached)"):
+			case strings.HasPrefix(line, "ok"):
 				if strings.Contains(line, "(cached)") {
 					// Cached test results should be low-lighted
 					Info("go test", line)
@@ -268,7 +270,7 @@ func precommitCheckModule(ctx context.Context, goMod string) bool {
 			case strings.HasPrefix(line, "FAIL"), strings.HasPrefix(line, "--- FAIL"):
 				// Failures should be highlighted as errors.
 				Error("go test", line)
-				issues++
+				testIssues++
 
 			case strings.HasPrefix(line, "panic:"):
 				if strings.Contains(line, "[recovered]") {
@@ -278,12 +280,12 @@ func precommitCheckModule(ctx context.Context, goMod string) bool {
 					// Unrecovered panics should be highlighted as errors.
 					Error("go test", line)
 				}
-				issues++
+				testIssues++
 
 			case strings.Contains(line, "cannot find package"):
 				// Not being able to find a package should be highlighted as an error.
 				Error("go test", line)
-				issues++
+				testIssues++
 
 			case strings.HasPrefix(line, "?") && strings.Contains(line, "[no test files]"):
 				fields := strings.Fields(line)
@@ -308,9 +310,15 @@ func precommitCheckModule(ctx context.Context, goMod string) bool {
 			default:
 				// Lines that we cannot recognize as anything else should be highlighted as warnings.
 				Warning("go test", strings.ReplaceAll(line, pwd, "."))
-				issues++
+				testIssues++
 			}
 		}
+
+		if testIssues > 0 {
+			Error("go test", "failed")
+		}
+
+		issues += testIssues
 	}
 
 	return issues == 0
