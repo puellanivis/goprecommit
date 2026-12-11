@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
 
+if [[ -x "${HOME}/bin/${OSKIND}.${ARCH}/goprecommit" ]]; then
+	exec "${HOME}/bin/${OSKIND}.${ARCH}/goprecommit" "$@"
+fi
+
 [[ -z "$GO" ]] && GO="go"
 
 if [[ "${GO##*/}" == "$GO" ]]; then
